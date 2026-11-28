@@ -1,4 +1,4 @@
-const USE_MOCK = true;
+const USE_MOCK = false;
 const API_URL = "http://localhost:8000";
 // While USE_MOCK is true, set this to "result", "unsure", or "error"
 // to demo each Predict state without the API. Loading shows during the delay.
