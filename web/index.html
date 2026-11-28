@@ -1,34 +1,25 @@
-<!--
-Work package 9 — Frontend canvas
-Owner: teammate assigned to this package.
-
-Deliverable: single page that hosts the drawing canvas, Clear, and the
-region where package 10 shows the prediction.
-Depends on: package 1.
-
-Replace this placeholder with the page.
--->
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Project Canvas</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Digit recognizer</title>
+    <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
-    <h2><u>Project Canvas</u></h2>
-    <canvas id="drawingCanvas" width="400" height="400" style="border:1px solid #000000;" ></canvas>
-    <br>
-    <button id="predict">Predict</button>
-    <button id="clear">Clear</button>
-
-    <!--Prediction display for WP10-->
-    <p id="loadingMessage" hidden>Thinking…</p>
-    <p id="resultMessage"></p>
-    <p id="errorMessage" role="alert"></p>
-
-<script src="canvas.js"></script>
-<script src="app.js"></script>
+    <main>
+        <canvas id="drawingCanvas" width="280" height="280" aria-label="Draw a digit"></canvas>
+        <div class="actions">
+            <button type="button" id="clear">Clear</button>
+            <button type="button" id="predict">Predict</button>
+        </div>
+        <div class="readout">
+            <p id="loadingMessage" hidden>Thinking…</p>
+            <p id="resultMessage"></p>
+            <p id="errorMessage" role="alert"></p>
+        </div>
+    </main>
+    <script src="canvas.js"></script>
+    <script src="app.js"></script>
 </body>
 </html>
