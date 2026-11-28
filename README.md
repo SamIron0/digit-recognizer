@@ -6,32 +6,37 @@ The project follows the MVP design in [PRD Handwritten Digit Recognizer (MVP).md
 
 ## Features
 
-1. **MNIST data pipeline** — Loads MNIST, scales pixels to float32 values in 0–1, reshapes images to `(28, 28, 1)`, and returns 54,000 training, 6,000 validation, and 10,000 test images.
-2. **Baseline model** — Logistic regression on the same data, as a comparison point for the CNN (about 92% test accuracy).
-3. **CNN model** — Two convolution layers, two pooling layers, dropout, and a 10-class softmax output.
-4. **Training** — Trains the CNN on MNIST with early stopping and saves `models/digit_cnn.keras`. Target test accuracy is at least 98%.
-5. **Evaluation** — Writes test accuracy, a confusion matrix, and a grid of misclassified digits under `docs/`.
-6. **Preprocessing** — Turns a drawn or uploaded image into MNIST format: grayscale, inverted to white-on-black, cropped, scaled so the long side is 20 pixels, centered by center of mass in a 28×28 canvas, and returned as `(1, 28, 28, 1)` float32 in 0–1. A blank image raises `ValueError`.
-7. **Prediction API** — FastAPI `GET /health` and `POST /predict`. The model loads once at startup. A prediction returns the digit, confidence, and 10 class probabilities.
-8. **Drawing canvas** — 280×280 canvas, black ink on a white background, mouse and touch drawing, and a Clear button.
-9. **Frontend prediction** — Exports the canvas as a PNG, calls `/predict`, and shows the digit, confidence as a percentage, a loading state, an unsure state when confidence is below 0.5, and a readable error if the request fails.
+1. **MNIST data pipeline** — Loads MNIST, scales pixels to float32 values in 0–1, reshapes images to `(28, 28, 1)`, and returns 54,000 training, 6,000 validation, and 10,000 test images. The validation split is the last 6,000 rows of the MNIST training set.
+2. **Baseline model** — `src/baseline.py` fits logistic regression on random placeholder images from `fake_data()`. It is a separate script and is not used by the API or the web page.
+3. **CNN model** — Two convolution layers, two max-pooling layers, dropout, and a 10-class softmax output. Input shape is `(28, 28, 1)`.
+4. **Training** — Trains the CNN on MNIST for up to 15 epochs, stops early when validation loss stops improving (patience 3, best weights restored), and saves `models/digit_cnn.keras`, `models/metrics.json`, and `docs/training_curves.png`. Target test accuracy is at least 98%. The model saved in this repository has a recorded test accuracy of 99.20%.
+5. **Evaluation** — Writes test accuracy and a short error analysis to `docs/evaluation.md`, plus `docs/confusion_matrix.png` and `docs/misclassified.png`.
+6. **Preprocessing** — Turns a grayscale drawing into MNIST format: invert light backgrounds to white-on-black, drop pixels at or below 127, crop to the ink, scale the long side to 20 pixels, center the center of mass in a 28×28 canvas, and return `(1, 28, 28, 1)` float32 in 0–1. A blank image raises `ValueError`.
+7. **Prediction API** — FastAPI `GET /health` and `POST /predict`. The model loads once at startup. A prediction returns the digit, confidence, and 10 class probabilities, each rounded to 4 decimal places. If `models/digit_cnn.keras` is missing or cannot be loaded, the API still starts and a stand-in model always predicts 7. `/health` then reports `"model_loaded": false`.
+8. **Drawing canvas** — 400×400 canvas, black ink, mouse drawing, and a Clear button. `web/canvas.js` listens for mouse events. The canvas bitmap starts transparent; the API paints transparent pixels onto white before preprocessing.
+9. **Frontend prediction** — `web/app.js` ships with `USE_MOCK = true`, so **Predict** returns a fixed digit 7 at 97% confidence and does not call the API. Set `USE_MOCK` to `false` to export the canvas as a PNG, call `POST /predict`, and show the digit, confidence as a percentage, a loading state, an unsure message when confidence is below 0.5, and a readable error if the request fails.
 10. **Team handwriting QA** — 66 labeled photos in `samples/`, plus `tests/real_samples_eval.py`. The release target is at least 80% accuracy on these photos.
 
-## Project Structure
+## Project structure
 
 ```text
-digit-recognizer/
+handwritten-digit-recognizer/
 ├── api/main.py                 # FastAPI /health and /predict
 ├── docs/
 │   ├── test_plan.md            # QA checklist
+│   ├── team-playbook.md        # Work-package notes
 │   ├── evaluation.md           # MNIST evaluation write-up
+│   ├── training_curves.png     # Accuracy and loss curves from training
 │   ├── confusion_matrix.png    # Confusion matrix
 │   └── misclassified.png       # Grid of misclassified digits
-├── models/digit_cnn.keras      # Trained CNN
+├── models/
+│   ├── digit_cnn.keras         # Trained CNN, tracked in git
+│   └── metrics.json            # Validation and test accuracy from training
+├── requirements.txt
 ├── samples/                    # 66 team handwriting images
 ├── src/
 │   ├── data.py                 # MNIST load, normalize, reshape, split
-│   ├── baseline.py             # Logistic regression baseline
+│   ├── baseline.py             # Logistic regression on placeholder data
 │   ├── model.py                # CNN architecture
 │   ├── train.py                # Training script
 │   ├── evaluate.py             # Accuracy and error analysis
@@ -41,32 +46,36 @@ digit-recognizer/
 │   ├── test_api.py             # API tests
 │   └── test_preprocess.py      # Preprocessing tests
 └── web/
-    ├── index.html              # Page
-    ├── style.css               # Styles
-    ├── canvas.js               # Mouse and touch drawing
-    └── app.js                  # Predict flow
+    ├── index.html              # Page (canvas is 400×400)
+    ├── style.css               # Unused placeholder; the page does not link it
+    ├── canvas.js               # Mouse drawing and Clear
+    └── app.js                  # Predict flow; USE_MOCK switches mock vs API
 ```
 
 ## Requirements
 
-- Python 3.10, 3.11, or 3.12 (`tensorflow==2.16.2` does not install on Python 3.13)
+- Python 3.10, 3.11, or 3.12. `tensorflow==2.16.2` does not install on Python 3.13 or 3.14.
 - Git
 - A terminal
 - A modern browser
-- Internet access for the clone and the first MNIST download
+- Internet access for the clone, `pip install`, and the first MNIST download
 
-The first `pip install` and the first training run are the slow steps.
+On macOS, `python3 --version` may print 3.14. That interpreter can serve the static page, and it cannot create the project environment. Use a 3.10–3.12 binary for the virtual environment. Homebrew’s Python 3.12 is often not on `PATH`; the Intel Homebrew binary is `/usr/local/opt/python@3.12/bin/python3.12`, and the Apple Silicon binary is `/opt/homebrew/opt/python@3.12/bin/python3.12`.
+
+The first `pip install` is the slow step. Training is optional because `models/digit_cnn.keras` is already in the repository.
 
 ## Setup
 
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/SamIron0/digit-recognizer.git
-cd digit-recognizer
+git clone https://github.com/SamIron0/handwritten-digit-recognizer.git
+cd handwritten-digit-recognizer
 ```
 
 ### 2. Create a virtual environment and install dependencies
+
+Activate this environment in every terminal that runs `python`, `uvicorn`, `pytest`, training, or evaluation. The static page server does not need it.
 
 #### Windows PowerShell
 
@@ -86,6 +95,8 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 #### macOS or Linux
 
+`python3.12` must be Python 3.10, 3.11, or 3.12. If `python3.12` is not found, call the Homebrew binary shown above.
+
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
@@ -93,11 +104,98 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-Use `python3.10` or `python3.11` instead when that is the interpreter you have. Check with `python3 --version` before creating the environment.
+After activation, `python` is the virtual environment interpreter. `python --version` should print 3.10, 3.11, or 3.12.
+
+## Run the project
+
+The saved model is enough to serve real predictions. Keep the virtual environment activated in the API terminal.
+
+### 1. Start the API
+
+From the repository root:
+
+```bash
+uvicorn api.main:app --reload
+```
+
+The API listens at `http://127.0.0.1:8000`.
+
+- Swagger UI: `http://localhost:8000/docs`
+- Health check: `http://localhost:8000/health`
+
+```bash
+curl http://localhost:8000/health
+```
+
+```json
+{
+  "status": "ok",
+  "model_loaded": true,
+  "preprocess": "real"
+}
+```
+
+`"model_loaded": true` means the Keras file loaded. `"preprocess": "real"` means `src.preprocess.preprocess` imported. Both should be true before you trust a prediction.
+
+### 2. Point the page at the API
+
+In `web/app.js`, set:
+
+```javascript
+const USE_MOCK = false;
+```
+
+Leave `API_URL` as `"http://localhost:8000"`. Save the file, then reload the page. With the flag left at `true`, **Predict** never leaves the browser.
+
+### 3. Serve the page
+
+In a second terminal, from the repository root. This command does not need the virtual environment:
+
+```bash
+cd web
+python3 -m http.server 5500
+```
+
+On Windows, after activating the virtual environment, `python -m http.server 5500` works as well.
+
+Open `http://localhost:5500`.
+
+1. Draw one digit with the mouse. Ink is black. The canvas is 400×400.
+2. Click **Predict**.
+3. Read the digit and the confidence percentage.
+4. Click **Clear** and try another digit.
+
+The page sends the canvas PNG to `POST http://localhost:8000/predict`. The API allows cross-origin requests from any origin.
+
+If port 5500 is already in use, an earlier page server is still running. Open `http://localhost:5500`, or stop that process and start the server again.
+
+### Prediction request
+
+The `image` field accepts raw base64 or a canvas data URL (`data:image/png;base64,...`).
+
+From Windows PowerShell, with a PNG named `image.png` in the current directory:
+
+```powershell
+$base64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes(".\image.png"))
+$body = @{ image = $base64 } | ConvertTo-Json
+Invoke-RestMethod -Uri "http://localhost:8000/predict" -Method Post -ContentType "application/json" -Body $body
+```
+
+A successful response has this shape. The digit and the probabilities come from the model, and each number is rounded to 4 decimal places:
+
+```json
+{
+  "digit": 7,
+  "confidence": 0.9912,
+  "probabilities": [0.0001, 0.0002, 0.0004, 0.0011, 0.0003, 0.0021, 0.0008, 0.9912, 0.0024, 0.0014]
+}
+```
+
+An empty `image` string, invalid base64, non-image bytes, and a blank canvas return `{"error": "message"}` with status 400. A missing body, a missing `image` field, or a mistyped `image` field returns 422 with the same error shape.
 
 ## Check the data
 
-From the repository root:
+From the repository root, with the virtual environment activated:
 
 ```bash
 python -c "from src.data import load_data; (xt,_),(xv,_),(xs,_)=load_data(); print(xt.shape, xv.shape, xs.shape)"
@@ -113,13 +211,25 @@ The first run downloads MNIST.
 
 ## Train the model
 
+Training replaces the saved model. Skip this step when you only want to run the app.
+
+From the repository root, with the virtual environment activated:
+
 ```bash
 python -m src.train
 ```
 
-This trains on MNIST, uses early stopping, and writes `models/digit_cnn.keras`. Test accuracy should be at least 98%.
+This fits the CNN, uses early stopping, and writes:
+
+- `models/digit_cnn.keras`
+- `models/metrics.json`
+- `docs/training_curves.png`
+
+Stop `uvicorn` and start it again after training. `--reload` restarts the process when Python files change. Saving `models/digit_cnn.keras` leaves the already loaded model in memory.
 
 ## Evaluate the model
+
+From the repository root, with the virtual environment activated:
 
 ```bash
 python -m src.evaluate
@@ -131,78 +241,11 @@ This regenerates:
 - `docs/misclassified.png`
 - `docs/evaluation.md`
 
-## Run the API
-
-From the repository root, in one terminal:
-
-```bash
-uvicorn api.main:app --reload
-```
-
-The API listens at `http://localhost:8000`.
-
-- Swagger UI: `http://localhost:8000/docs`
-- Health check: `http://localhost:8000/health`
-
-### Health check
-
-```bash
-curl http://localhost:8000/health
-```
-
-```json
-{
-  "status": "ok",
-  "model_loaded": true,
-  "preprocess": "real"
-}
-```
-
-### Prediction
-
-From Windows PowerShell, with a PNG named `image.png` in the current directory:
-
-```powershell
-$base64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes(".\image.png"))
-$body = @{ image = $base64 } | ConvertTo-Json
-Invoke-RestMethod -Uri "http://localhost:8000/predict" -Method Post -ContentType "application/json" -Body $body
-```
-
-The `image` field accepts raw base64 or a canvas data URL (`data:image/png;base64,...`).
-
-Example response:
-
-```json
-{
-  "digit": 7,
-  "confidence": 0.97,
-  "probabilities": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.97, 0.0, 0.0]
-}
-```
-
-An empty body, invalid base64, non-image bytes, and a blank canvas return `{"error": "message"}` with a 4xx status. A missing or mistyped `image` field returns 422.
-
-## Run the web page
-
-Keep the API running. In a second terminal, from the repository root:
-
-```bash
-cd web
-python -m http.server 5500
-```
-
-Open `http://localhost:5500`.
-
-1. Draw one digit with the mouse or a touch device. Ink is black on a white 280×280 canvas.
-2. Click **Predict**.
-3. Read the digit and the confidence percentage.
-4. Click **Clear** and try another digit.
-
-The page calls `http://localhost:8000`. The API allows cross-origin requests from the page.
+The evaluation report already in the repository records **99.20%** test accuracy (80 of 10,000 MNIST test images misclassified).
 
 ## Tests and handwriting accuracy
 
-From the repository root:
+From the repository root, with the virtual environment activated:
 
 ```bash
 python -m pytest tests/test_api.py tests/test_preprocess.py -v
@@ -212,7 +255,7 @@ python -m pytest tests/test_api.py tests/test_preprocess.py -v
 python -m tests.real_samples_eval
 ```
 
-The sample script reads every image directly under `samples/`, takes the label from the first character of the filename, and runs the same preprocess and predict path as the API. It prints per-digit accuracy and overall accuracy. The release bar is at least 80%.
+The sample script reads every image directly under `samples/`, takes the label from the first character of the filename, and runs the same decode, preprocess, and predict path as the API. It prints per-digit accuracy and overall accuracy. The release bar is at least 80%.
 
 The API tests cover `/health`, valid PNGs, canvas data URLs, transparent PNGs, CORS, malformed input, and a blank canvas.
 
@@ -230,26 +273,32 @@ The manual checklist for drawing, prediction, edge cases, and a fresh clone is [
 
 Release targets:
 
-- at least 98% accuracy on the MNIST test set
+- at least 98% accuracy on the MNIST test set (the saved model is at 99.20%)
 - at least 80% accuracy on these 66 photos
-- a fresh clone runs from this README in under 10 minutes
+- a fresh clone runs from this README in under 10 minutes when it uses the saved model
+
+Installing TensorFlow and retraining from scratch both take longer than that run path.
 
 ## Troubleshooting
 
-- **`python` is not recognized (Windows):** Use `py -3.12` to create the virtual environment.
-- **TensorFlow fails to install:** Use Python 3.10, 3.11, or 3.12, and activate the virtual environment before `pip install`. Python 3.13 cannot install `tensorflow==2.16.2`.
-- **The API cannot load the model:** Run `python -m src.train` from the repository root so `models/digit_cnn.keras` exists, then start `uvicorn` again.
+- **`python` is not recognized:** On Windows, create the environment with `py -3.12`. On macOS and Linux, `python` exists after `source .venv/bin/activate`. The page server can use `python3 -m http.server 5500` without the virtual environment.
+- **`python3.12` is not found:** Call the Homebrew 3.12 binary, then activate `.venv`. Do not create the environment with Python 3.13 or 3.14.
+- **TensorFlow fails to install:** Use Python 3.10, 3.11, or 3.12, and activate the virtual environment before `pip install`. `tensorflow==2.16.2` does not install on Python 3.13 or 3.14.
+- **`/health` reports `"model_loaded": false`:** `models/digit_cnn.keras` is missing or failed to load, and every prediction is the stand-in digit 7. Run `python -m src.train` from the repository root, then start `uvicorn` again.
+- **Predict always shows 7 at 97%:** `USE_MOCK` in `web/app.js` is still `true`. Set it to `false` and reload `http://localhost:5500`.
 - **MNIST download fails:** Retry with internet access. Later runs reuse the Keras cache.
-- **The page cannot reach the API:** Keep FastAPI on port 8000 and the page server on port 5500.
-- **A blank canvas returns an error:** Draw a digit in dark ink on the white canvas, then predict again.
+- **The page cannot reach the API:** Keep FastAPI on port 8000 and the page on port 5500, with `USE_MOCK` set to `false`. The API terminal needs the virtual environment activated.
+- **`Address already in use` on port 5500:** The page server is already running. Open `http://localhost:5500`, or stop the old process and start it again.
+- **A blank canvas returns an error:** Draw a digit in dark ink, then predict again. The API returns 400 and `{"error": "No digit found in image"}`.
 
-## API Contract
+## API contract
 
 | Item | Contract |
 | --- | --- |
 | Health endpoint | `GET /health` |
+| Health body | `{"status": "ok", "model_loaded": true, "preprocess": "real"}` |
 | Prediction endpoint | `POST /predict` |
-| Request body | `{"image": "<base64 PNG string>"}` |
-| Success response | `{"digit": 7, "confidence": 0.97, "probabilities": [10 float values]}` |
-| Error response | `{"error": "message"}` |
+| Request body | `{"image": "<base64 PNG or canvas data URL>"}` |
+| Success response | `{"digit": 0-9, "confidence": float, "probabilities": [10 floats]}`, values rounded to 4 decimal places |
+| Error response | `{"error": "message"}` with status 400 or 422 |
 | Model input | `(1, 28, 28, 1)`, float32, values from 0 to 1, white digit on black |
