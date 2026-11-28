@@ -1,49 +1,137 @@
 /*
-Work package 9 — Frontend canvas
-Owner: teammate assigned to this package.
+ * Drawing surface for one digit.
+ * getCanvasPNG() returns a 280×280 PNG data URL: black ink on white.
+ * The data:image/png;base64, prefix stays on; the API accepts it.
+ */
 
-Deliverable: drawing with mouse and touch, plus a Clear button.
-Canvas export used by package 10: PNG, black ink on white background, 280x280.
-Depends on: package 1.
+const SIZE = 280;
+const INK = 18;
 
-Replace this placeholder with the implementation.
-*/
 const canvas = document.getElementById("drawingCanvas");
-const ctx = canvas.getContext("2d");
-let coord = { x: 0, y: 0 };//keeps track of the mouse position on the canvas
+const ctx = canvas.getContext("2d", { alpha: false });
+const scale = Math.max(1, Math.min(3, Math.round(window.devicePixelRatio || 1)));
 
-document.addEventListener("mousedown", start);//start drawing when mouse is pressed
-document.addEventListener("mouseup", stop);//stop drawing when mouse is released
+let drawing = false;
+let last = null;
 
-function reposition(event) { //updates the mouse coordinates when moved
-  coord.x = event.clientX - canvas.offsetLeft;
-  coord.y = event.clientY - canvas.offsetTop;
-}
-function start(event) { 
-  document.addEventListener("mousemove", draw);
-  reposition(event);
-}
-function stop() {
-  document.removeEventListener("mousemove", draw);
-}
-function draw(event) { //This is what actually draws the line on the canvas
-  ctx.beginPath();
-  ctx.lineWidth = 5;
-  ctx.lineCap = "round";
-  ctx.strokeStyle = "black";
-  ctx.moveTo(coord.x, coord.y);
-  reposition(event);
-  ctx.lineTo(coord.x, coord.y);
-  ctx.stroke();
+function prepare() {
+    canvas.width = SIZE * scale;
+    canvas.height = SIZE * scale;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.lineWidth = INK;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#000000";
+    fillWhite();
 }
 
-const clearButton = document.getElementById("clear");
-clearButton.addEventListener("click", () => {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);//clears the canvas when the Clear button is clicked
+function fillWhite() {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, SIZE, SIZE);
+}
+
+function point(event) {
+    const rect = canvas.getBoundingClientRect();
+    const width = canvas.clientWidth || rect.width;
+    const height = canvas.clientHeight || rect.height;
+    return {
+        x: ((event.clientX - rect.left - canvas.clientLeft) / width) * SIZE,
+        y: ((event.clientY - rect.top - canvas.clientTop) / height) * SIZE
+    };
+}
+
+function samples(event) {
+    const coalesced = event.getCoalescedEvents ? event.getCoalescedEvents() : null;
+    return coalesced && coalesced.length ? coalesced : [event];
+}
+
+function stamp(at) {
+    ctx.beginPath();
+    ctx.fillStyle = "#000000";
+    ctx.arc(at.x, at.y, INK / 2, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function strokeTo(at) {
+    ctx.beginPath();
+    ctx.moveTo(last.x, last.y);
+    ctx.lineTo(at.x, at.y);
+    ctx.stroke();
+    last = at;
+}
+
+function extend(event) {
+    if (!last) return;
+    for (const sample of samples(event)) strokeTo(point(sample));
+}
+
+function start(event) {
+    if (!event.isPrimary || event.button !== 0) return;
+    event.preventDefault();
+    try {
+        canvas.setPointerCapture(event.pointerId);
+    } catch (error) {
+        // Drawing still starts if this pointer id cannot be captured.
+    }
+    drawing = true;
+    last = point(event);
+    stamp(last);
+}
+
+function finish(event) {
+    if (!drawing) return;
+    if (event.type === "pointerup") extend(event);
+    drawing = false;
+    last = null;
+    if (canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+    }
+}
+
+function resetReadout() {
+    const loading = document.getElementById("loadingMessage");
+    const result = document.getElementById("resultMessage");
+    const error = document.getElementById("errorMessage");
+    const predict = document.getElementById("predict");
+    if (loading) loading.hidden = true;
+    if (result) result.textContent = "";
+    if (error) error.textContent = "";
+    if (predict) predict.disabled = false;
+}
+
+function clearCanvas() {
+    drawing = false;
+    last = null;
+    fillWhite();
+    resetReadout();
+}
+
+function getCanvasPNG() {
+    const out = document.createElement("canvas");
+    out.width = SIZE;
+    out.height = SIZE;
+    const outCtx = out.getContext("2d", { alpha: false });
+    outCtx.fillStyle = "#ffffff";
+    outCtx.fillRect(0, 0, SIZE, SIZE);
+    outCtx.drawImage(canvas, 0, 0, SIZE, SIZE);
+    return out.toDataURL("image/png");
+}
+
+prepare();
+
+canvas.addEventListener("pointerdown", start, { passive: false });
+canvas.addEventListener("pointermove", function (event) {
+    if (!drawing) return;
+    extend(event);
+});
+canvas.addEventListener("pointerup", finish);
+canvas.addEventListener("pointercancel", finish);
+canvas.addEventListener("lostpointercapture", function () {
+    drawing = false;
+    last = null;
+});
+canvas.addEventListener("contextmenu", function (event) {
+    event.preventDefault();
 });
 
-const predictButton = document.getElementById("predict");
-predictButton.addEventListener("click", () => {
-  const imageData = canvas.toDataURL("image/png");//converts the canvas content to a PNG image
-  // Do something with the image data, e.g., send it to the server for prediction
-});
+document.getElementById("clear").addEventListener("click", clearCanvas);
