@@ -76,8 +76,8 @@ The first `pip install` is the slow step. Training is optional because `models/d
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/SamIron0/handwritten-digit-recognizer.git
-cd handwritten-digit-recognizer
+git clone https://github.com/SamIron0/digit-recognizer.git
+cd digit-recognizer
 ```
 
 ### 2. Create a virtual environment and install dependencies
@@ -136,7 +136,7 @@ A blank canvas shows `No digit found in image`.
 
 This branch is `gh-pages`. GitHub Pages should deploy from the `gh-pages` branch, folder `/` (root). The published site is:
 
-`https://samiron0.github.io/handwritten-digit-recognizer/`
+`https://samiron0.github.io/digit-recognizer/`
 
 The root `index.html` redirects to `web/`. `.nojekyll` is present so Pages serves `weights.bin` as a plain file.
 
