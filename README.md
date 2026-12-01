@@ -1,6 +1,6 @@
 # Handwritten Digit Recognizer
 
-A local web app that recognizes handwritten digits from 0 to 9. Draw a digit on the canvas, click **Predict**, and read the predicted digit with a confidence score.
+A web app that recognizes handwritten digits from 0 to 9. Draw a digit on the canvas, click **Predict**, and read the predicted digit with a confidence score. On this branch the page runs the CNN in the browser with TensorFlow.js, so GitHub Pages can host it without a server.
 
 The project follows the MVP design in [PRD Handwritten Digit Recognizer (MVP).md](PRD%20Handwritten%20Digit%20Recognizer%20%28MVP%29.md).
 
@@ -13,8 +13,8 @@ The project follows the MVP design in [PRD Handwritten Digit Recognizer (MVP).md
 5. **Evaluation** — Writes test accuracy and a short error analysis to `docs/evaluation.md`, plus `docs/confusion_matrix.png` and `docs/misclassified.png`.
 6. **Preprocessing** — Turns a grayscale drawing into MNIST format: invert light backgrounds to white-on-black, drop pixels at or below 127, crop to the ink, scale the long side to 20 pixels, center the center of mass in a 28×28 canvas, and return `(1, 28, 28, 1)` float32 in 0–1. A blank image raises `ValueError`.
 7. **Prediction API** — FastAPI `GET /health` and `POST /predict`. The model loads once at startup. A prediction returns the digit, confidence, and 10 class probabilities, each rounded to 4 decimal places. If `models/digit_cnn.keras` is missing or cannot be loaded, the API still starts and a stand-in model always predicts 7. `/health` then reports `"model_loaded": false`.
-8. **Drawing canvas** — 400×400 canvas, black ink, mouse drawing, and a Clear button. `web/canvas.js` listens for mouse events. The canvas bitmap starts transparent; the API paints transparent pixels onto white before preprocessing.
-9. **Frontend prediction** — `web/app.js` ships with `USE_MOCK = true`, so **Predict** returns a fixed digit 7 at 97% confidence and does not call the API. Set `USE_MOCK` to `false` to export the canvas as a PNG, call `POST /predict`, and show the digit, confidence as a percentage, a loading state, an unsure message when confidence is below 0.5, and a readable error if the request fails.
+8. **Drawing canvas** — 280×280 canvas, black ink on white, pointer drawing, and a Clear button. `web/canvas.js` listens for pointer events.
+9. **Browser prediction** — `web/app.js` reads the canvas, preprocesses it with `web/preprocess.js` (the same steps as `src/preprocess.py`, including Pillow's Lanczos resize), and runs `web/model/weights.bin` in TensorFlow.js. The page shows the digit, the confidence as a percentage, a loading state, an unsure message when confidence is below 0.5, and a readable error for a blank canvas. The FastAPI service in `api/main.py` is still available for local checks; the hosted page does not call it.
 10. **Team handwriting QA** — 66 labeled photos in `samples/`, plus `tests/real_samples_eval.py`. The release target is at least 80% accuracy on these photos.
 
 ## Project structure
@@ -45,11 +45,18 @@ handwritten-digit-recognizer/
 │   ├── real_samples_eval.py    # Accuracy on samples/
 │   ├── test_api.py             # API tests
 │   └── test_preprocess.py      # Preprocessing tests
+├── scripts/
+│   └── export_tfjs.py          # Keras weights -> web/model/weights.bin
 └── web/
-    ├── index.html              # Page (canvas is 400×400)
-    ├── style.css               # Unused placeholder; the page does not link it
-    ├── canvas.js               # Mouse drawing and Clear
-    └── app.js                  # Predict flow; USE_MOCK switches mock vs API
+    ├── index.html              # Page (canvas is 280×280)
+    ├── style.css
+    ├── canvas.js               # Pointer drawing and Clear
+    ├── preprocess.js           # Browser port of src/preprocess.py
+    ├── model.js                # TensorFlow.js CNN
+    ├── app.js                  # Predict flow
+    └── model/
+        ├── manifest.json       # Layer shapes for the exported weights
+        └── weights.bin         # float32 kernels and biases
 ```
 
 ## Requirements
@@ -106,9 +113,42 @@ pip install -r requirements.txt
 
 After activation, `python` is the virtual environment interpreter. `python --version` should print 3.10, 3.11, or 3.12.
 
-## Run the project
+## Run the page
 
-The saved model is enough to serve real predictions. Keep the virtual environment activated in the API terminal.
+Prediction runs in the browser. The virtual environment is not required for this path. TensorFlow.js is loaded from a CDN, so the first open needs a network connection. Serve the folder over HTTP; opening `index.html` as a file blocks the weight fetch.
+
+From the repository root:
+
+```bash
+python3 -m http.server 5500
+```
+
+Open `http://localhost:5500`. The root page sends you to `web/`.
+
+1. Draw one digit. Ink is black. The canvas is 280×280.
+2. Click **Predict**. The first click waits for the model weights to load.
+3. Read the digit and the confidence percentage.
+4. Click **Clear** and try another digit.
+
+A blank canvas shows `No digit found in image`.
+
+## GitHub Pages
+
+This branch is `gh-pages`. GitHub Pages should deploy from the `gh-pages` branch, folder `/` (root). The published site is:
+
+`https://samiron0.github.io/handwritten-digit-recognizer/`
+
+The root `index.html` redirects to `web/`. `.nojekyll` is present so Pages serves `weights.bin` as a plain file.
+
+After a retrain, export the new weights and commit them on this branch:
+
+```bash
+python scripts/export_tfjs.py
+```
+
+## Run the API
+
+The saved model is enough to serve real predictions. Keep the virtual environment activated in the API terminal. The hosted page does not use this server.
 
 ### 1. Start the API
 
@@ -135,39 +175,7 @@ curl http://localhost:8000/health
 }
 ```
 
-`"model_loaded": true` means the Keras file loaded. `"preprocess": "real"` means `src.preprocess.preprocess` imported. Both should be true before you trust a prediction.
-
-### 2. Point the page at the API
-
-In `web/app.js`, set:
-
-```javascript
-const USE_MOCK = false;
-```
-
-Leave `API_URL` as `"http://localhost:8000"`. Save the file, then reload the page. With the flag left at `true`, **Predict** never leaves the browser.
-
-### 3. Serve the page
-
-In a second terminal, from the repository root. This command does not need the virtual environment:
-
-```bash
-cd web
-python3 -m http.server 5500
-```
-
-On Windows, after activating the virtual environment, `python -m http.server 5500` works as well.
-
-Open `http://localhost:5500`.
-
-1. Draw one digit with the mouse. Ink is black. The canvas is 400×400.
-2. Click **Predict**.
-3. Read the digit and the confidence percentage.
-4. Click **Clear** and try another digit.
-
-The page sends the canvas PNG to `POST http://localhost:8000/predict`. The API allows cross-origin requests from any origin.
-
-If port 5500 is already in use, an earlier page server is still running. Open `http://localhost:5500`, or stop that process and start the server again.
+`"model_loaded": true` means the Keras file loaded. `"preprocess": "real"` means `src.preprocess.preprocess` imported. Both should be true before you trust an API prediction.
 
 ### Prediction request
 
@@ -285,11 +293,11 @@ Installing TensorFlow and retraining from scratch both take longer than that run
 - **`python3.12` is not found:** Call the Homebrew 3.12 binary, then activate `.venv`. Do not create the environment with Python 3.13 or 3.14.
 - **TensorFlow fails to install:** Use Python 3.10, 3.11, or 3.12, and activate the virtual environment before `pip install`. `tensorflow==2.16.2` does not install on Python 3.13 or 3.14.
 - **`/health` reports `"model_loaded": false`:** `models/digit_cnn.keras` is missing or failed to load, and every prediction is the stand-in digit 7. Run `python -m src.train` from the repository root, then start `uvicorn` again.
-- **Predict always shows 7 at 97%:** `USE_MOCK` in `web/app.js` is still `true`. Set it to `false` and reload `http://localhost:5500`.
 - **MNIST download fails:** Retry with internet access. Later runs reuse the Keras cache.
-- **The page cannot reach the API:** Keep FastAPI on port 8000 and the page on port 5500, with `USE_MOCK` set to `false`. The API terminal needs the virtual environment activated.
+- **The page says TensorFlow.js did not load:** The CDN script did not arrive. Reload with a network connection.
+- **The page says the model files could not be loaded:** Serve the repository with `python3 -m http.server 5500` and open `http://localhost:5500`. A `file://` URL cannot fetch `weights.bin`.
 - **`Address already in use` on port 5500:** The page server is already running. Open `http://localhost:5500`, or stop the old process and start it again.
-- **A blank canvas returns an error:** Draw a digit in dark ink, then predict again. The API returns 400 and `{"error": "No digit found in image"}`.
+- **A blank canvas returns an error:** Draw a digit in dark ink, then predict again. The message is `No digit found in image`.
 
 ## API contract
 

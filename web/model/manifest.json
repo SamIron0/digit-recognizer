@@ -1,0 +1,74 @@
+{
+  "format": "digit-cnn-tfjs-weights",
+  "source": "models/digit_cnn.keras",
+  "architecture": {
+    "input": [
+      28,
+      28,
+      1
+    ],
+    "conv": [
+      {
+        "filters": 32,
+        "kernelSize": 3
+      },
+      {
+        "filters": 64,
+        "kernelSize": 3
+      }
+    ],
+    "dense": 10,
+    "dropout": 0.5
+  },
+  "tensors": [
+    {
+      "name": "conv2d/kernel",
+      "shape": [
+        3,
+        3,
+        1,
+        32
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "conv2d/bias",
+      "shape": [
+        32
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "conv2d_1/kernel",
+      "shape": [
+        3,
+        3,
+        32,
+        64
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "conv2d_1/bias",
+      "shape": [
+        64
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "dense/kernel",
+      "shape": [
+        1600,
+        10
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "dense/bias",
+      "shape": [
+        10
+      ],
+      "dtype": "float32"
+    }
+  ]
+}

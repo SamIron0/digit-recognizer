@@ -1,7 +1,7 @@
 /*
  * Drawing surface for one digit.
- * getCanvasPNG() returns a 280×280 PNG data URL: black ink on white.
- * The data:image/png;base64, prefix stays on; the API accepts it.
+ * getCanvasGray() returns the 280×280 bitmap as grayscale bytes, black ink on white.
+ * getCanvasPNG() returns that same bitmap as a PNG data URL.
  */
 
 const SIZE = 280;
@@ -106,7 +106,7 @@ function clearCanvas() {
     resetReadout();
 }
 
-function getCanvasPNG() {
+function exportCanvas() {
     const out = document.createElement("canvas");
     out.width = SIZE;
     out.height = SIZE;
@@ -114,7 +114,20 @@ function getCanvasPNG() {
     outCtx.fillStyle = "#ffffff";
     outCtx.fillRect(0, 0, SIZE, SIZE);
     outCtx.drawImage(canvas, 0, 0, SIZE, SIZE);
-    return out.toDataURL("image/png");
+    return out;
+}
+
+function getCanvasGray() {
+    const pixels = exportCanvas().getContext("2d", { alpha: false }).getImageData(0, 0, SIZE, SIZE).data;
+    const gray = new Uint8Array(SIZE * SIZE);
+    for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
+        gray[i] = pixels[p];
+    }
+    return { data: gray, width: SIZE, height: SIZE };
+}
+
+function getCanvasPNG() {
+    return exportCanvas().toDataURL("image/png");
 }
 
 prepare();
