@@ -1,7 +1,6 @@
 /*
  * Drawing surface for one digit.
  * getCanvasGray() returns the 280×280 bitmap as grayscale bytes, black ink on white.
- * getCanvasPNG() returns that same bitmap as a PNG data URL.
  */
 
 const SIZE = 280;
@@ -124,10 +123,6 @@ function getCanvasGray() {
         gray[i] = pixels[p];
     }
     return { data: gray, width: SIZE, height: SIZE };
-}
-
-function getCanvasPNG() {
-    return exportCanvas().toDataURL("image/png");
 }
 
 prepare();

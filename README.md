@@ -1,6 +1,6 @@
 # Handwritten Digit Recognizer
 
-A web app that recognizes handwritten digits from 0 to 9. Draw a digit on the canvas, click **Predict**, and read the predicted digit with a confidence score. On this branch the page runs the CNN in the browser with TensorFlow.js, so GitHub Pages can host it without a server.
+A web app that recognizes handwritten digits from 0 to 9. Draw a digit on the canvas, click **Predict**, and read the predicted digit with a confidence score. The page runs the CNN in the browser with TensorFlow.js. Vercel publishes `main` from the `web/` directory.
 
 The project follows the MVP design in [PRD Handwritten Digit Recognizer (MVP).md](PRD%20Handwritten%20Digit%20Recognizer%20%28MVP%29.md).
 
@@ -117,13 +117,14 @@ After activation, `python` is the virtual environment interpreter. `python --ver
 
 Prediction runs in the browser. The virtual environment is not required for this path. TensorFlow.js is loaded from a CDN, so the first open needs a network connection. Serve the folder over HTTP; opening `index.html` as a file blocks the weight fetch.
 
-From the repository root:
+From the `web/` directory:
 
 ```bash
+cd web
 python3 -m http.server 5500
 ```
 
-Open `http://localhost:5500`. The root page sends you to `web/`.
+Open `http://localhost:5500`.
 
 1. Draw one digit. Ink is black. The canvas is 280×280.
 2. Click **Predict**. The first click waits for the model weights to load.
@@ -134,15 +135,13 @@ A blank canvas shows `No digit found in image`.
 
 ## Published page
 
-The page that stays reachable when GitHub Pages is blocked is:
+Vercel deploys the `web/` directory from `main`:
 
 `https://digit-recognizer-rho.vercel.app`
 
-It is the `web/` folder, deployed to Vercel. Draw a digit and click **Predict** there. The first prediction downloads TensorFlow.js, so that visit needs a network connection.
+Draw a digit and click **Predict** there. The first prediction downloads TensorFlow.js, so that visit needs a network connection.
 
-GitHub Pages also publishes this branch at `https://samiron0.github.io/digit-recognizer/`. Some networks time out connecting to those servers. Use the Vercel link when that happens. The root `index.html` on GitHub Pages redirects to `web/`, and `.nojekyll` is present so Pages serves `weights.bin` as a plain file.
-
-After a retrain, export the new weights and commit them on this branch:
+After a retrain, export the new weights and commit them on `main`:
 
 ```bash
 python scripts/export_tfjs.py
@@ -291,13 +290,13 @@ Installing TensorFlow and retraining from scratch both take longer than that run
 
 ## Troubleshooting
 
-- **`python` is not recognized:** On Windows, create the environment with `py -3.12`. On macOS and Linux, `python` exists after `source .venv/bin/activate`. The page server can use `python3 -m http.server 5500` without the virtual environment.
+- **`python` is not recognized:** On Windows, create the environment with `py -3.12`. On macOS and Linux, `python` exists after `source .venv/bin/activate`. The page server can use `python3 -m http.server 5500` from the `web/` directory without the virtual environment.
 - **`python3.12` is not found:** Call the Homebrew 3.12 binary, then activate `.venv`. Do not create the environment with Python 3.13 or 3.14.
 - **TensorFlow fails to install:** Use Python 3.10, 3.11, or 3.12, and activate the virtual environment before `pip install`. `tensorflow==2.16.2` does not install on Python 3.13 or 3.14.
 - **`/health` reports `"model_loaded": false`:** `models/digit_cnn.keras` is missing or failed to load, and every prediction is the stand-in digit 7. Run `python -m src.train` from the repository root, then start `uvicorn` again.
 - **MNIST download fails:** Retry with internet access. Later runs reuse the Keras cache.
 - **The page says TensorFlow.js did not load:** The CDN script did not arrive. Reload with a network connection.
-- **The page says the model files could not be loaded:** Serve the repository with `python3 -m http.server 5500` and open `http://localhost:5500`. A `file://` URL cannot fetch `weights.bin`.
+- **The page says the model files could not be loaded:** From `web/`, run `python3 -m http.server 5500` and open `http://localhost:5500`. A `file://` URL cannot fetch `weights.bin`.
 - **`Address already in use` on port 5500:** The page server is already running. Open `http://localhost:5500`, or stop the old process and start it again.
 - **A blank canvas returns an error:** Draw a digit in dark ink, then predict again. The message is `No digit found in image`.
 

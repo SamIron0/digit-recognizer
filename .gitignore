@@ -35,6 +35,9 @@ wandb/
 mlruns/
 *.ckpt
 
+# Local Vercel link metadata
+.vercel/
+
 # OS and editors
 .DS_Store
 Icon?
