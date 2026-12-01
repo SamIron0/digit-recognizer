@@ -1,40 +1,16 @@
-const USE_MOCK = false;
-const API_URL = "http://localhost:8000";
-// While USE_MOCK is true, set this to "result", "unsure", or "error"
-// to demo each Predict state without the API. Loading shows during the delay.
-const MOCK_STATE = "result";
-
 const predictBtn = document.getElementById("predict");
 const loadingMessage = document.getElementById("loadingMessage");
 const resultMessage = document.getElementById("resultMessage");
 const errorMessage = document.getElementById("errorMessage");
 
-function delay(ms) {
-    return new Promise(function (resolve) {
-        setTimeout(resolve, ms);
-    });
-}
-
-function mockResponse(digit, confidence) {
-    const probabilities = [];
-    const rest = (1 - confidence) / 9;
-    for (let i = 0; i < 10; i++) {
-        probabilities.push(i === digit ? confidence : rest);
-    }
-    return { digit: digit, confidence: confidence, probabilities: probabilities };
-}
-
-function canvasImage() {
-    if (typeof getCanvasPNG === "function") {
-        return getCanvasPNG();
-    }
-    return document.getElementById("drawingCanvas").toDataURL("image/png");
+function round4(value) {
+    return Math.round(value * 10000) / 10000;
 }
 
 function showResult(data) {
     const confidence = Number(data.confidence);
     if (!Number.isFinite(confidence)) {
-        throw new Error("The server response did not include a confidence score.");
+        throw new Error("The model did not return a confidence score.");
     }
     if (confidence < 0.5) {
         resultMessage.textContent = "I'm not sure — try redrawing?";
@@ -44,39 +20,45 @@ function showResult(data) {
     resultMessage.textContent = "Prediction: " + data.digit + " (confidence " + percent + "%)";
 }
 
-async function requestPrediction(image) {
-    if (USE_MOCK) {
-        await delay(500);
-        if (MOCK_STATE === "error") {
-            throw new Error("Could not reach the prediction service.");
-        }
-        if (MOCK_STATE === "unsure") {
-            return mockResponse(4, 0.42);
-        }
-        return mockResponse(7, 0.97);
+async function loadModel() {
+    if (typeof tf === "undefined") {
+        throw new Error("TensorFlow.js did not load. Check the network connection and reload the page.");
     }
+    await tf.setBackend("cpu");
+    await tf.ready();
+    const manifestResponse = await fetch("model/manifest.json");
+    const weightResponse = await fetch("model/weights.bin");
+    if (!manifestResponse.ok || !weightResponse.ok) {
+        throw new Error("The model files could not be loaded. Serve this folder over http, not as a local file.");
+    }
+    const manifest = await manifestResponse.json();
+    const weights = await weightResponse.arrayBuffer();
+    return DigitModel.createDigitModel(manifest, weights);
+}
 
-    let response;
-    try {
-        response = await fetch(API_URL + "/predict", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ image: image })
-        });
-    } catch (error) {
-        throw new Error("Could not reach the prediction service. Check that the API is running.");
-    }
+const modelPromise = loadModel();
 
-    let data;
-    try {
-        data = await response.json();
-    } catch (error) {
-        throw new Error("The server returned an unreadable response.");
+async function requestPrediction() {
+    const gray = getCanvasGray();
+    const pixels = DigitPreprocess.preprocess(gray.data, gray.width, gray.height);
+    const model = await modelPromise;
+    const probs = tf.tidy(function () {
+        const input = tf.tensor(pixels, [1, 28, 28, 1]);
+        return model.predict(input);
+    });
+    const values = await probs.data();
+    probs.dispose();
+
+    let digit = 0;
+    for (let i = 1; i < values.length; i++) {
+        if (values[i] > values[digit]) digit = i;
     }
-    if (!response.ok || data.error) {
-        throw new Error(data.error || "Prediction failed.");
-    }
-    return data;
+    const probabilities = Array.from(values, round4);
+    return {
+        digit: digit,
+        confidence: round4(values[digit]),
+        probabilities: probabilities
+    };
 }
 
 predictBtn.addEventListener("click", async function () {
@@ -86,7 +68,7 @@ predictBtn.addEventListener("click", async function () {
     errorMessage.textContent = "";
 
     try {
-        const data = await requestPrediction(canvasImage());
+        const data = await requestPrediction();
         showResult(data);
     } catch (error) {
         errorMessage.textContent = error.message || "Something went wrong. Please try again.";
