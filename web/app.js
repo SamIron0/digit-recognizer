@@ -1,13 +1,4 @@
-/*
-Work package 10 — Frontend integration
-Owner: teammate assigned to this package.
-
-Deliverable: export the canvas as a PNG, call POST /predict, and show the
-digit, confidence, a loading state, and a readable error.
-Depends on: packages 8 and 9. A mocked API response is fine until the API exists.
-*/
-
-const USE_MOCK = true;
+const USE_MOCK = false;
 const API_URL = "http://localhost:8000";
 // While USE_MOCK is true, set this to "result", "unsure", or "error"
 // to demo each Predict state without the API. Loading shows during the delay.
