@@ -132,13 +132,15 @@ Open `http://localhost:5500`. The root page sends you to `web/`.
 
 A blank canvas shows `No digit found in image`.
 
-## GitHub Pages
+## Published page
 
-This branch is `gh-pages`. GitHub Pages should deploy from the `gh-pages` branch, folder `/` (root). The published site is:
+The page that stays reachable when GitHub Pages is blocked is:
 
-`https://samiron0.github.io/digit-recognizer/`
+`https://digit-recognizer-rho.vercel.app`
 
-The root `index.html` redirects to `web/`. `.nojekyll` is present so Pages serves `weights.bin` as a plain file.
+It is the `web/` folder, deployed to Vercel. Draw a digit and click **Predict** there. The first prediction downloads TensorFlow.js, so that visit needs a network connection.
+
+GitHub Pages also publishes this branch at `https://samiron0.github.io/digit-recognizer/`. Some networks time out connecting to those servers. Use the Vercel link when that happens. The root `index.html` on GitHub Pages redirects to `web/`, and `.nojekyll` is present so Pages serves `weights.bin` as a plain file.
 
 After a retrain, export the new weights and commit them on this branch:
 
